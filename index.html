@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SheetOps Cleaner &amp; Reconciler · Gerome Blanco</title>
+<meta name="description" content="Clean messy spreadsheets safely: trim, normalise dates, remove duplicates, then reconcile two files row by row. Every change is counted.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232f6fe4'/><text x='50' y='70' font-size='60' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>S</text></svg>">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0c1118;--surface:#141a23;--ink:#e6edf3;--muted:#8b98a9;--line:#263241;--accent:#5b93ff;--accent-deep:#2f6fe4;--thead:#1b2434;--side:#0c1118;--gutter:clamp(18px,4.5vw,56px);--display:"Archivo",system-ui,sans-serif;--text:"Manrope",system-ui,sans-serif;--ease:cubic-bezier(.23,1,.32,1)}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--ink);font-family:var(--text);font-size:15px;line-height:1.5;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent-deep);color:#fff}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent-deep);outline-offset:2px;border-radius:6px}
+.wrap{width:100%;max-width:1220px;margin:0 auto;padding-inline:var(--gutter)}
+body.has-side{display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100vh}
+body.has-side .appside{grid-row:1/3}
+body.has-side .topbar,body.has-side main{grid-column:2;min-width:0;width:100%}
+.appside{background:var(--side);color:#dbe4f0;padding:22px 18px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:auto}
+.side-brand{display:flex;gap:11px;align-items:center;color:#fff}
+.side-brand b{font-family:var(--display);font-size:1.1rem;letter-spacing:-.02em;display:block;line-height:1.1}
+.side-brand small{color:#93a7bd;font-size:12px;font-weight:600}
+.brand-mark{width:36px;height:36px;border-radius:9px;background:var(--accent-deep);display:grid;place-items:center;color:#fff;flex:none}
+.brand-mark svg{width:20px;height:20px}
+.appside nav{margin-top:26px;display:grid;gap:4px}
+.appside nav a{color:#c3d0df;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;font-size:14px;transition:background 150ms var(--ease)}
+.appside nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+.appside nav a.active{background:var(--accent-deep);color:#fff}
+.side-user{margin-top:auto;display:flex;gap:11px;align-items:center;border-top:1px solid rgba(255,255,255,.12);padding-top:16px;color:#fff;font-size:14px}
+.side-user small{display:block;color:#93a7bd;font-size:12px;font-weight:600}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px var(--gutter);background:var(--surface);border-bottom:1px solid var(--line)}
+body.has-side .topbar{background:transparent;border-bottom:0;padding-bottom:2px}
+.brand{display:inline-flex;gap:11px;align-items:center;font-family:var(--display);font-weight:850;font-size:1.05rem;letter-spacing:-.02em;color:var(--ink)}
+.back{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-weight:700;font-size:13.5px;text-decoration:none}
+.back:hover{color:var(--accent-deep)}
+.back svg{width:15px;height:15px}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-deep)}
+h1{font-family:var(--display);font-weight:850;font-size:clamp(1.55rem,3vw,2.15rem);line-height:1.08;letter-spacing:-.03em;margin-top:8px}
+.lede{color:var(--muted);max-width:64ch;margin-top:10px;font-size:.98rem}
+.card,.panel-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.grid2,.controls{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;margin-top:26px}
+.controls{grid-template-columns:1.2fr 1fr}
+@media(max-width:880px){.grid2,.controls{grid-template-columns:1fr}}
+.card h2,.panel-card h2{font-family:var(--display);font-weight:800;font-size:1.02rem;letter-spacing:-.015em}
+.hint{color:var(--muted);font-size:13.5px;margin-top:6px}
+form .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+@media(max-width:560px){form .fields{grid-template-columns:1fr}}
+.field{display:grid;gap:6px}
+.field label{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.field input,.field select,textarea{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;width:100%}
+textarea{resize:vertical;min-height:120px;line-height:1.5;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 17px;border-radius:8px;background:var(--accent-deep);color:#fff;font-weight:700;font-size:14px;border:1px solid var(--accent-deep);text-decoration:none;transition:filter 150ms var(--ease)}
+.btn:hover{filter:brightness(.92);color:#fff}
+.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--muted);filter:none}
+.btn:active{transform:scale(.98)}
+.btn.small{padding:7px 13px;font-size:13px}
+input[type=file]{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.file-label{cursor:pointer}
+.status{margin-top:13px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.status b{color:var(--accent-deep)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--thead);padding:1px 6px;border-radius:6px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent-deep);border-radius:12px;color:var(--ink);padding:16px 18px}
+.kpi .n{font-family:var(--display);font-weight:850;font-size:clamp(1.35rem,2.6vw,1.95rem);line-height:1.05;font-variant-numeric:tabular-nums}
+.kpi .n em{font-style:normal;color:var(--accent-deep)}
+.kpi .l{color:var(--muted);font-size:12.5px;margin-top:7px}
+.section{margin-top:34px}
+.section-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+.section h2{font-family:var(--display);font-weight:800;font-size:clamp(1.15rem,2.2vw,1.45rem);letter-spacing:-.02em}
+.section .sub{color:var(--muted);max-width:62ch;margin-top:5px;font-size:14px}
+.table-wrap{margin-top:16px;border:1px solid var(--line);border-radius:12px;overflow:auto;background:var(--surface);box-shadow:0 1px 2px rgba(16,24,40,.05)}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-weight:800;padding:14px 18px 4px}
+th,td{padding:10px 13px;text-align:left;border-top:1px solid var(--line);vertical-align:middle}
+thead th{border-top:0;background:var(--thead);font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+tbody tr:hover{background:rgba(20,22,19,.035)}
+td.num,th.num{text-align:right}
+.tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:3px 9px;white-space:nowrap;background:var(--surface)}
+.tag.hot{border-color:var(--accent-deep);color:var(--accent-deep)}
+.tag.ok{background:var(--accent-deep);border-color:var(--accent-deep);color:#fff}
+.tag.soft{color:var(--muted)}
+.empty{padding:26px 18px;color:var(--muted);text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700;background:var(--surface)}
+.chip b{color:var(--accent-deep)}
+select.status-sel{padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700}
+.checks{display:grid;gap:10px;margin-top:14px}
+.checks label{display:flex;gap:10px;align-items:flex-start;font-weight:600;font-size:14px;cursor:pointer}
+.checks input{width:18px;height:18px;flex:none;margin-top:2px;accent-color:var(--accent-deep)}
+.checks small{display:block;color:var(--muted);font-weight:500}
+.avatar{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-weight:800;font-size:12.5px;flex:none;letter-spacing:.02em}
+.emp-cell{display:flex;gap:11px;align-items:center}
+.plat{display:inline-block;padding:2px 9px;border-radius:6px;font-size:11.5px;font-weight:800;color:#fff;background:#64748b;letter-spacing:.02em}
+.plat-shopee{background:#ee4d2d}.plat-lazada{background:#13137a}.plat-tiktokshop{background:#161823}
+.mini-input{width:150px!important;padding:8px 10px!important;border-radius:8px!important}
+.stock-in{width:76px!important;padding:7px 9px!important;border-radius:8px!important;text-align:right}
+.layout{display:grid;grid-template-columns:356px minmax(0,1fr);gap:18px;margin-top:26px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.case-btn{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;padding:15px;background:var(--surface);margin-top:12px;transition:border-color 150ms var(--ease)}
+.case-btn:hover{border-color:var(--muted)}
+.case-btn.active{border-color:var(--accent-deep);box-shadow:inset 3px 0 0 var(--accent-deep)}
+.case-btn .grow{flex:1;min-width:0}
+.case-btn .nm{font-family:var(--display);font-weight:800;font-size:1rem;letter-spacing:-.015em;display:block}
+.case-btn .meta{color:var(--muted);font-size:13px;display:block;margin-top:2px}
+.bar{height:8px;border-radius:99px;background:var(--thead);margin-top:11px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent-deep);border-radius:99px;transition:width 300ms var(--ease)}
+.case-btn .pct{font-size:12.5px;font-weight:800;color:var(--accent-deep);margin-top:7px;display:block}
+.phase{margin-top:22px}
+.phase h3{font-family:var(--display);font-weight:800;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-deep)}
+.task{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:9px;background:var(--surface)}
+.task.done{opacity:.6}
+.task.done .tt{text-decoration:line-through}
+.task input[type=checkbox]{width:19px;height:19px;flex:none;margin-top:2px;accent-color:var(--accent-deep);cursor:pointer}
+.task .tt{font-weight:700}
+.task .tm{color:var(--muted);font-size:13px;margin-top:2px}
+.task .grow{flex:1;min-width:0}
+.task .del{flex:none;color:var(--muted);font-weight:800;padding:4px 8px;border-radius:8px}
+.task .del:hover{color:var(--accent-deep)}
+.detail-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:flex-start}
+.detail-head h2{font-size:1.35rem}
+.foot{padding:40px 0 50px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);margin-top:48px}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.rownum{color:var(--muted);text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+@media(max-width:900px){
+  body.has-side{grid-template-columns:1fr}
+  body.has-side .appside{grid-row:auto;height:auto;position:static;padding:14px 18px}
+  .appside nav{margin-top:12px;grid-auto-flow:column;overflow-x:auto}
+  .appside nav a{white-space:nowrap;padding:8px 12px}
+  .side-user{display:none}
+  body.has-side .topbar,body.has-side main{grid-column:1}
+}
+@media print{.topbar,.appside,.no-print{display:none!important}body.has-side{display:block}body{background:#fff}.table-wrap{box-shadow:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.eyebrow{color:var(--accent)}
+.table-wrap{max-height:480px}
+thead th{position:sticky;top:0}
+#preview-table td{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:#c9d6e4}
+#preview-table td.rownum{color:var(--muted)}
+.btn.ghost{background:transparent}
+.btn.ghost:hover{background:#1b2434}
+input[type=file]{}
+#load-card.drag{outline:2px dashed var(--accent);outline-offset:-8px}
+
+
+
+.back-fab{position:fixed;right:16px;bottom:16px;z-index:80;display:inline-flex;align-items:center;gap:8px;background:var(--accent-deep);color:#fff;text-decoration:none;font-weight:800;font-size:13.5px;padding:11px 18px;border-radius:999px;box-shadow:0 10px 26px rgba(16,24,40,.35);border:1px solid rgba(255,255,255,.25)}
+.back-fab:hover{filter:brightness(1.12)}
+.back-fab svg{width:15px;height:15px;flex:none}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <span class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10M3 15h18"/></svg></span>SheetOps</span>
+  
+</header>
+
+<main class="wrap">
+  <p class="eyebrow">Software &amp; Automation · Data Ops</p>
+  <h1>SheetOps Cleaner &amp; Reconciler</h1>
+  <p class="lede">Messy exports in, trustworthy sheet out. Trim stray spaces, normalise mixed date formats, drop exact duplicate rows — every change counted — then reconcile the result against a second file to find what's missing or changed.</p>
+
+  <section class="grid2" id="tool" aria-label="Load files and cleaning rules">
+    <div class="card" id="load-card">
+      <h2>1 · Load the sheets</h2>
+      <p class="hint">File A is the sheet to clean. File B (optional) is what you reconcile against — e.g. your ledger vs the bank export, or the POS report vs the spreadsheet.</p>
+      <div class="row">
+        <button type="button" class="btn ghost" id="load-sample">Load sample messy data</button>
+      </div>
+      <div class="row">
+        <label class="btn ghost file-label" for="file-a">Upload file A (CSV)</label>
+        <input type="file" id="file-a" accept=".csv,text/csv">
+        <label class="btn ghost file-label" for="file-b">Upload file B (CSV)</label>
+        <input type="file" id="file-b" accept=".csv,text/csv">
+        <button type="button" class="btn ghost" id="clear-b">Clear file B</button>
+      </div>
+      <p class="status" id="load-status" role="status" aria-live="polite"></p>
+      <div class="chips" id="file-chips"></div>
+      <p class="hint" style="margin-top:10px">Tip: drag &amp; drop a CSV onto this card to load it as file A.</p>
+    </div>
+
+    <div class="card">
+      <h2>2 · Cleaning rules</h2>
+      <p class="hint">Applied in order, instantly. Your original upload is never modified — exports come from the cleaned copy.</p>
+      <div class="checks">
+        <label><input type="checkbox" id="op-trim" checked><span>Trim whitespace<small>Removes leading/trailing spaces and collapses repeated internal spaces in every cell.</small></span></label>
+        <label><input type="checkbox" id="op-case" checked><span>Fix name casing<small>Title-cases values in name / client / company columns (e.g. “JUAN dela CRUZ” → “Juan Dela Cruz”).</small></span></label>
+        <label><input type="checkbox" id="op-dates" checked><span>Normalise dates to YYYY-MM-DD<small>Recognises 2026-11-16, 11/16/2026 and 16-Nov-2026 in any column whose header contains “date”.</small></span></label>
+        <label><input type="checkbox" id="op-dedupe" checked><span>Remove exact duplicate rows<small>Rows identical in every column after the steps above are dropped (first copy kept).</small></span></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="kpis" aria-label="Cleaning results">
+    <div class="kpi"><p class="n" id="kpi-in">–</p><p class="l">Rows in (file A)</p></div>
+    <div class="kpi"><p class="n" id="kpi-out">–</p><p class="l">Rows out (cleaned)</p></div>
+    <div class="kpi"><p class="n" id="kpi-dupes">–</p><p class="l">Duplicates removed</p></div>
+    <div class="kpi"><p class="n" id="kpi-cells">–</p><p class="l">Cells corrected</p></div>
+  </section>
+
+  <section class="section" aria-labelledby="profile-title">
+    <h2 id="profile-title">Column profile</h2>
+    <p class="sub">What was in the cleaned file A, column by column — blanks, distinct values, and a couple of examples so you can sanity-check the result.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Column</th><th scope="col" class="num">Blanks</th><th scope="col" class="num">Distinct</th><th scope="col">Examples</th></tr></thead>
+        <tbody id="profile-body"><tr><td colspan="4" class="empty">Load data to profile the columns.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button type="button" class="btn" id="export-clean">Download cleaned CSV</button>
+      <button type="button" class="btn ghost" id="export-report">Download reconciliation report CSV</button>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="reconcile-title">
+    <h2 id="reconcile-title">Reconcile A against B</h2>
+    <p class="sub">Pick the key column that identifies a row (e.g. invoice no., employee id). Optionally pick a value column to compare. The report lists keys only in A, only in B, and keys whose values disagree.</p>
+    <div class="row">
+      <div class="field"><label for="key-select">Key column</label><select id="key-select"></select></div>
+      <div class="field"><label for="compare-select">Compare column (optional)</label><select id="compare-select"></select></div>
+    </div>
+    <p class="status" id="reconcile-status" role="status" aria-live="polite"></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Key</th><th scope="col">Finding</th><th scope="col">Detail</th></tr></thead>
+        <tbody id="reconcile-body"><tr><td colspan="3" class="empty">Upload file B (or load the sample) to reconcile.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="preview-title">
+    <h2 id="preview-title">Cleaned preview <span style="color:var(--ink-soft);font-size:.62em;font-weight:700">(first 50 rows)</span></h2>
+    <div class="table-wrap">
+      <table id="preview-table"><tbody><tr><td class="empty">Load data to preview the cleaned sheet.</td></tr></tbody></table>
+    </div>
+  </section>
+
+  <footer class="foot"><p>Sample customers are fictional; the messiness is deliberately realistic. Files are processed locally in your browser — nothing is uploaded. Built by Gerome Blanco · Software &amp; Automation Engineer.</p></footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var A = null, B = null; /* {headers:[], rows:[[..]]} raw */
+  var cleaned = null, report = [];
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function splitLine(line) {
+    var out = [], cur = "", inQ = false, i, ch;
+    for (i = 0; i < line.length; i++) {
+      ch = line[i];
+      if (inQ) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else inQ = false; } else cur += ch; }
+      else if (ch === '"') inQ = true;
+      else if (ch === ",") { out.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur); return out;
+  }
+  function parseCSV(text) {
+    var lines = String(text).split(/\r\n|\n|\r/).filter(function (l) { return l.trim() !== ""; });
+    if (lines.length < 1) return null;
+    var headers = splitLine(lines[0]).map(function (h) { return h.trim(); });
+    var rows = lines.slice(1).map(function (l) {
+      var c = splitLine(l);
+      while (c.length < headers.length) c.push("");
+      return c.slice(0, headers.length);
+    });
+    return { headers: headers, rows: rows };
+  }
+  function downloadCSV(name, rows) {
+    var csv = rows.map(function (r) { return r.map(function (c) { c = String(c == null ? "" : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(","); }).join("\r\n");
+    var blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+  }
+  var MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  function normaliseDate(s) {
+    if (!s) return s;
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return m[1] + "-" + pad(+m[2]) + "-" + pad(+m[3]);
+    m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+    if (m) return m[3] + "-" + pad(+m[1]) + "-" + pad(+m[2]); /* MM/DD/YYYY */
+    m = s.match(/^(\d{1,2})-([A-Za-z]{3})[a-z]*-(\d{4})$/);
+    if (m && MONTHS[m[2].toLowerCase()] !== undefined) return m[3] + "-" + pad(MONTHS[m[2].toLowerCase()] + 1) + "-" + pad(+m[1]);
+    return s;
+  }
+  function titleCase(s) {
+    return s.toLowerCase().replace(/(^|[\s\'-])(\w)/g, function (_, pre, ch) { return pre + ch.toUpperCase(); });
+  }
+  function isNameCol(h) { return /(name|client|customer|company|employee|buyer)/i.test(h); }
+  function isDateCol(h) { return /date/i.test(h); }
+
+  function cleanSheet(sheet) {
+    var stats = { inRows: sheet.rows.length, cellsFixed: 0, dupes: 0 };
+    var doTrim = document.getElementById("op-trim").checked;
+    var doCase = document.getElementById("op-case").checked;
+    var doDates = document.getElementById("op-dates").checked;
+    var doDedupe = document.getElementById("op-dedupe").checked;
+    var rows = sheet.rows.map(function (r) {
+      return r.map(function (cell, ci) {
+        var orig = String(cell == null ? "" : cell), v = orig;
+        if (doTrim) v = v.replace(/\s+/g, " ").trim();
+        if (doCase && isNameCol(sheet.headers[ci])) v = titleCase(v);
+        if (doDates && isDateCol(sheet.headers[ci])) v = normaliseDate(v);
+        if (v !== orig) stats.cellsFixed++;
+        return v;
+      });
+    });
+    if (doDedupe) {
+      var seen = {}, kept = [];
+      rows.forEach(function (r) {
+        var k = r.join("\u0001");
+        if (seen[k]) stats.dupes++;
+        else { seen[k] = 1; kept.push(r); }
+      });
+      rows = kept;
+    }
+    stats.outRows = rows.length;
+    return { headers: sheet.headers.slice(), rows: rows, stats: stats };
+  }
+
+  function profile(sheet) {
+    var body = document.getElementById("profile-body");
+    if (!sheet || !sheet.rows.length) { body.innerHTML = '<tr><td colspan="4" class="empty">No rows to profile.</td></tr>'; return; }
+    body.innerHTML = sheet.headers.map(function (h, ci) {
+      var blanks = 0, distinct = {}, examples = [];
+      sheet.rows.forEach(function (r) {
+        var v = String(r[ci] == null ? "" : r[ci]);
+        if (v === "") blanks++;
+        else { distinct[v] = 1; if (examples.indexOf(v) === -1 && examples.length < 3) examples.push(v); }
+      });
+      return "<tr><td><b>" + esc(h) + "</b></td>" + '<td class="num">' + blanks + "</td>" + '<td class="num">' + Object.keys(distinct).length + "</td><td>" + esc(examples.join(", ") || "—") + "</td></tr>";
+    }).join("");
+  }
+
+  function renderPreview(sheet) {
+    var t = document.getElementById("preview-table");
+    if (!sheet) { t.innerHTML = '<tbody><tr><td class="empty">Load data to preview the cleaned sheet.</td></tr></tbody>'; return; }
+    var head = "<thead><tr><th scope='col' class='rownum'>#</th>" + sheet.headers.map(function (h) { return "<th scope='col'>" + esc(h) + "</th>"; }).join("") + "</tr></thead>";
+    var rows = sheet.rows.slice(0, 50).map(function (r, ri) {
+      return "<tr><td class='rownum'>" + (ri + 1) + "</td>" + r.map(function (c) { return "<td>" + esc(c) + "</td>"; }).join("") + "</tr>";
+    }).join("");
+    t.innerHTML = head + "<tbody>" + rows + "</tbody>";
+  }
+
+  function buildKeySelects() {
+    var ks = document.getElementById("key-select"), cs = document.getElementById("compare-select");
+    var prevK = ks.value, prevC = cs.value;
+    ks.innerHTML = ""; cs.innerHTML = '<option value="">— none —</option>';
+    var headers = (cleaned ? cleaned.headers : (A ? A.headers : []));
+    headers.forEach(function (h, i) {
+      ks.innerHTML += '<option value="' + i + '">' + esc(h) + "</option>";
+      cs.innerHTML += '<option value="' + i + '">' + esc(h) + "</option>";
+    });
+    if (prevK && headers[+prevK] !== undefined) ks.value = prevK;
+    if (prevC) cs.value = prevC;
+  }
+
+  function reconcile() {
+    report = [];
+    var body = document.getElementById("reconcile-body");
+    var st = document.getElementById("reconcile-status");
+    if (!cleaned || !B) {
+      body.innerHTML = '<tr><td colspan="3" class="empty">Upload file B (or load the sample) to reconcile.</td></tr>';
+      st.textContent = B ? "Load file A first." : "";
+      return;
+    }
+    var ki = +document.getElementById("key-select").value || 0;
+    var ciRaw = document.getElementById("compare-select").value;
+    var ci = ciRaw === "" ? -1 : +ciRaw;
+    /* Clean B with the same rules for a fair comparison */
+    var cleanB = cleanSheet(B);
+    function keyOf(row) { return String(row[ki] == null ? "" : row[ki]).trim().toLowerCase(); }
+    var mapA = {}, mapB = {};
+    cleaned.rows.forEach(function (r) { mapA[keyOf(r)] = r; });
+    cleanB.rows.forEach(function (r) { mapB[keyOf(r)] = r; });
+    var onlyA = 0, onlyB = 0, mismatch = 0, matched = 0;
+    Object.keys(mapA).forEach(function (k) {
+      if (!mapB[k]) { onlyA++; report.push({ key: k, finding: "Only in A", detail: (mapA[k][ci] !== undefined && ci >= 0) ? "A value: " + mapA[k][ci] : "Present in A, missing in B." }); }
+      else {
+        matched++;
+        if (ci >= 0) {
+          var av = String(mapA[k][ci] || ""), bv = String(mapB[k][ci] || "");
+          if (av !== bv) { mismatch++; report.push({ key: k, finding: "Value mismatch", detail: "A: " + av + " · B: " + bv }); }
+        }
+      }
+    });
+    Object.keys(mapB).forEach(function (k) {
+      if (!mapA[k]) { onlyB++; report.push({ key: k, finding: "Only in B", detail: (mapB[k][ci] !== undefined && ci >= 0) ? "B value: " + mapB[k][ci] : "Present in B, missing in A." }); }
+    });
+    report.sort(function (a, b) { return a.key < b.key ? -1 : 1; });
+    st.innerHTML = "<b>" + matched + " keys matched</b> · " + onlyA + " only in A · " + onlyB + " only in B" + (ci >= 0 ? " · " + mismatch + " value mismatch(es)" : "") + " · Key column: <b>" + esc(cleaned.headers[ki]) + "</b>";
+    body.innerHTML = report.length
+      ? report.slice(0, 100).map(function (r) {
+          return "<tr><td><b>" + esc(r.key) + '</b></td><td><span class="tag">' + esc(r.finding) + "</span></td><td>" + esc(r.detail) + "</td></tr>";
+        }).join("") + (report.length > 100 ? '<tr><td colspan="3" class="empty">Showing first 100 findings — download the report CSV for all ' + report.length + ".</td></tr>" : "")
+      : '<tr><td colspan="3" class="empty">Files agree on every key — nothing to chase.</td></tr>';
+  }
+
+  function rerun() {
+    if (!A) return;
+    cleaned = cleanSheet(A);
+    document.getElementById("kpi-in").textContent = cleaned.stats.inRows;
+    document.getElementById("kpi-out").textContent = cleaned.stats.outRows;
+    document.getElementById("kpi-dupes").innerHTML = cleaned.stats.dupes + (cleaned.stats.dupes ? "<em>!</em>" : "");
+    document.getElementById("kpi-cells").textContent = cleaned.stats.cellsFixed;
+    profile(cleaned);
+    renderPreview(cleaned);
+    buildKeySelects();
+    reconcile();
+  }
+
+  function sampleData() {
+    var a = [
+      ["customer_id", "client_name", "invoice_date", "amount"],
+      ["C001", "  SANTOS trading co. ", "11/16/2026", "12500"],
+      ["C002", "laoag fresh foods", "2026-11-16", "8300"],
+      ["C003", "RIVERA   logistics", "16-Nov-2026", "48250"],
+      ["C001", "  SANTOS trading co. ", "11/16/2026", "12500"],
+      ["C004", "kapitolyo hardware", "11/17/2026", ""],
+      ["C005", "MANALO dental clinic", "2026-11-18", "21400"],
+      ["C002", "laoag fresh foods", "2026-11-16", "8300"],
+      ["C006", "velasco realty", "11/19/2026", "73000"],
+      ["C007", "northwind garments", "19-Nov-2026", "33900"],
+      ["C008", "  aquino cafe ", "2026-11-20", "5600"]
+    ];
+    var b = [
+      ["customer_id", "client_name", "invoice_date", "amount"],
+      ["C001", "Santos Trading Co.", "2026-11-16", "12500"],
+      ["C002", "Laoag Fresh Foods", "2026-11-16", "8800"],
+      ["C003", "Rivera Logistics", "2026-11-16", "48250"],
+      ["C005", "Manalo Dental Clinic", "2026-11-18", "21400"],
+      ["C009", "Only In Ledger Co.", "2026-11-21", "9900"]
+    ];
+    return {
+      a: { headers: a[0], rows: a.slice(1) },
+      b: { headers: b[0], rows: b.slice(1) }
+    };
+  }
+
+  var fileNames = { A: "", B: "" };
+  function setLoaded(sheet, which, name) {
+    if (which === "A") A = sheet; else B = sheet;
+    if (name !== undefined) fileNames[which] = name;
+    document.getElementById("load-status").innerHTML =
+      "<b>File A:</b> " + (A ? A.rows.length + " rows" : "—") + " · <b>File B:</b> " + (B ? B.rows.length + " rows" : "—");
+    var chips = document.getElementById("file-chips");
+    if (chips) {
+      function chip(label, sheetObj, fname) {
+        return '<span class="chip">' + label + " · " + esc(fname || "—") + " — " + (sheetObj ? sheetObj.rows.length + " rows" : "not loaded") + "</span>";
+      }
+      chips.innerHTML = chip("A", A, fileNames.A) + chip("B", B, fileNames.B);
+    }
+  }
+
+  document.getElementById("load-sample").addEventListener("click", function () {
+    var s = sampleData(); A = s.a; B = s.b;
+    setLoaded(A, "A", "Sample file A (built-in)"); setLoaded(B, "B", "Sample file B (built-in)");
+    rerun();
+    document.getElementById("load-status").innerHTML += " · <b>Sample loaded.</b> Two exact duplicates and one amount mismatch (C002) are planted — find them below.";
+  });
+
+  function bindUpload(id, which) {
+    var input = document.getElementById(id);
+    input.addEventListener("change", function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var parsed = parseCSV(String(reader.result || ""));
+        if (!parsed || !parsed.headers.length) {
+          document.getElementById("load-status").innerHTML = "<b>Could not read " + esc(file.name) + ".</b> Expected a CSV with a header row.";
+          return;
+        }
+        setLoaded(parsed, which, file.name);
+        rerun();
+      };
+      reader.onerror = function () { document.getElementById("load-status").innerHTML = "<b>Could not read that file.</b>"; };
+      reader.readAsText(file);
+      input.value = "";
+    });
+  }
+  bindUpload("file-a", "A");
+  bindUpload("file-b", "B");
+
+  document.getElementById("clear-b").addEventListener("click", function () {
+    B = null; setLoaded(A, "A", fileNames.A); reconcile();
+  });
+  ["op-trim", "op-case", "op-dates", "op-dedupe"].forEach(function (id) {
+    document.getElementById(id).addEventListener("change", rerun);
+  });
+  document.getElementById("key-select").addEventListener("change", reconcile);
+  document.getElementById("compare-select").addEventListener("change", reconcile);
+
+  document.getElementById("export-clean").addEventListener("click", function () {
+    if (!cleaned) return;
+    downloadCSV("sheetops-cleaned.csv", [cleaned.headers].concat(cleaned.rows));
+  });
+  document.getElementById("export-report").addEventListener("click", function () {
+    if (!cleaned) return;
+    var rows = [["key", "finding", "detail"]].concat(report.map(function (r) { return [r.key, r.finding, r.detail]; }));
+    if (rows.length === 1) rows.push(["", "No differences found", "Files agree on every key."]);
+    downloadCSV("sheetops-reconciliation.csv", rows);
+  });
+
+  /* Drag & drop: dropping a CSV on the load card loads it as file A */
+  var loadCard = document.getElementById("load-card");
+  if (loadCard) {
+    loadCard.addEventListener("dragover", function (ev) { ev.preventDefault(); loadCard.classList.add("drag"); });
+    loadCard.addEventListener("dragleave", function () { loadCard.classList.remove("drag"); });
+    loadCard.addEventListener("drop", function (ev) {
+      ev.preventDefault(); loadCard.classList.remove("drag");
+      var file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var parsed = parseCSV(String(reader.result || ""));
+        if (!parsed || !parsed.headers.length) {
+          document.getElementById("load-status").innerHTML = "<b>Could not read " + esc(file.name) + ".</b> Expected a CSV with a header row.";
+          return;
+        }
+        setLoaded(parsed, "A", file.name);
+        rerun();
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  /* Start with the sample so the page is never empty */
+  document.getElementById("load-sample").click();
+})();
+</script>
+<a class="back-fab" href="https://gerome-blanco.vercel.app" aria-label="Back to portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></svg>Back to portfolio</a>
+</body>
+</html>
