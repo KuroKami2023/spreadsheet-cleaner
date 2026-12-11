@@ -1,8 +1,8 @@
-# SheetOps — User Guide (non-technical)
+# Spreadsheet Cleaner & Reconciler — User Guide (non-technical)
 
 ## What this is
 
-SheetOps cleans up messy spreadsheet files and checks two files against each other. Think of it as prep work before the real analysis: it fixes the small ugliness (extra spaces, mixed-up dates, duplicate rows) that quietly breaks pivot tables and reports, then tells you exactly what changed.
+It cleans up messy spreadsheet files and checks two files against each other. Think of it as prep work before the real analysis: it fixes the small ugliness (extra spaces, mixed-up dates, duplicate rows) that quietly breaks pivot tables and reports, then tells you exactly what changed.
 
 **Who it's for:** anyone who receives CSV/Excel exports from banks, marketplaces, POS systems or colleagues and needs them trustworthy before using them.
 
@@ -47,4 +47,4 @@ No. Your upload is never modified; cleaning always happens on a copy. Toggling r
 The key values probably differ invisibly — trailing spaces or casing. The trim rule (on by default) handles spaces; check the column profile examples to spot casing differences, and make sure both files use the same key column.
 
 **My dates didn't normalise.**
-Check the header contains “date” (e.g. `invoice_date`) and the values match one of the three supported formats. Other formats are left exactly as they are — deliberately, SheetOps would rather leave a date alone than guess wrong.
+Check the header contains “date” (e.g. `invoice_date`) and the values match one of the three supported formats. Other formats are left exactly as they are — deliberately, it would rather leave a date alone than guess wrong.

@@ -1,4 +1,4 @@
-# SheetOps — Technical Documentation
+# Spreadsheet Cleaner & Reconciler — Technical Documentation
 
 ## Purpose
 

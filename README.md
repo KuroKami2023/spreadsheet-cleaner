@@ -1,4 +1,4 @@
-# SheetOps — Cleaner & Reconciler
+# Spreadsheet Cleaner & Reconciler
 
 Messy spreadsheet exports in, trustworthy sheet out: trim, normalise dates, fix casing, remove exact duplicates — every change counted — then reconcile two files row by row.
 
