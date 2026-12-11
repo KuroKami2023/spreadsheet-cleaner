@@ -2,7 +2,7 @@
 
 Messy spreadsheet exports in, trustworthy sheet out: trim, normalise dates, fix casing, remove exact duplicates — every change counted — then reconcile two files row by row.
 
-- **Landing page:** [`landing.html`](landing.html)
+- **Landing page:** [`dist/index.html`](dist/index.html)
 - **App:** [`index.html`](index.html)
 - **Non-technical user guide:** [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md)
 - **Technical documentation:** [`docs/TECHNICAL.md`](docs/TECHNICAL.md)
